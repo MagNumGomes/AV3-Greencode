@@ -107,8 +107,23 @@ test("OpenAPI documenta segregação /api/v1/internal e /api/v1/public com beare
   assert.equal(saude.fila.modo, "memoria");
   assert.equal(saude.versaoApi, "1.0.0");
 
+  type MediaType = {
+    example?: unknown;
+    examples?: Record<string, unknown> | unknown[];
+    schema?: { example?: unknown; examples?: unknown[] };
+  };
+  const temExemplo = (media?: MediaType) =>
+    media?.example !== undefined
+    || (Array.isArray(media?.examples) ? media.examples.length > 0 : Object.keys(media?.examples ?? {}).length > 0)
+    || media?.schema?.example !== undefined
+    || (media?.schema?.examples?.length ?? 0) > 0;
+
   const docs = (await reqInterna("GET", "/docs/json")).json<{
-    paths: Record<string, unknown>;
+    paths: Record<string, Record<string, {
+      parameters?: { name: string; in: string; description?: string; schema?: { description?: string } }[];
+      requestBody?: { content?: Record<string, MediaType> };
+      responses?: Record<string, { description?: string; content?: Record<string, MediaType> }>;
+    }>>;
     components: { securitySchemes: Record<string, unknown> };
   }>();
   assert.ok(docs.components.securitySchemes.bearerAuth);
@@ -120,6 +135,30 @@ test("OpenAPI documenta segregação /api/v1/internal e /api/v1/public com beare
   assert.ok(docs.paths["/api/v1/public/rastreabilidade/{codigo}"]);
   assert.ok(docs.paths["/api/v1/public/lotes"]);
   assert.ok(docs.paths["/api/v1/public/relatorios/tarefas"]);
+
+  // Auditoria de qualidade OpenAPI exigida pela AV3: descrições de parâmetros, exemplos e códigos de erro.
+  const rotasPublicas = Object.entries(docs.paths).filter(([rota]) => rota.startsWith("/api/v1/public/"));
+  assert.ok(rotasPublicas.length >= 10);
+  for (const [rota, metodos] of rotasPublicas) {
+    for (const [metodo, operacao] of Object.entries(metodos)) {
+      const parametros = operacao.parameters ?? [];
+      assert.ok(parametros.some(p => p.in === "header" && p.name === "x-api-version"), `${metodo} ${rota}: faltou header x-api-version`);
+      for (const param of parametros) {
+        assert.ok(param.description || param.schema?.description, `${metodo} ${rota}: parâmetro "${param.name}" sem descrição`);
+      }
+      if (operacao.requestBody) {
+        assert.ok(temExemplo(operacao.requestBody.content?.["application/json"]), `${metodo} ${rota}: requestBody sem exemplo`);
+      }
+      const respostas = operacao.responses ?? {};
+      for (const codigoErro of ["400", "401", "403", "404", "429"]) {
+        const respErro = respostas[codigoErro];
+        assert.ok(respErro?.description, `${metodo} ${rota}: resposta ${codigoErro} sem descrição`);
+        assert.ok(temExemplo(respErro.content?.["application/json"]), `${metodo} ${rota}: resposta ${codigoErro} sem exemplo`);
+      }
+      const sucesso = respostas["200"] ?? respostas["201"] ?? respostas["202"];
+      assert.ok(temExemplo(sucesso?.content?.["application/json"]), `${metodo} ${rota}: resposta de sucesso sem exemplo`);
+    }
+  }
 });
 
 test("camada analítica: eficiência operacional, rentabilidade e vida útil OLS persistem resultados imutáveis", async () => {
@@ -282,9 +321,11 @@ test("orquestração assíncrona: fila, polling e download de relatório prediti
   assert.match(downloadCsv.body, /GC-DEMO-1/);
 
   // Auditor interno solicita relatório de rentabilidade em JSON
-  const solicitacaoJson = (await reqInterna("POST", "/api/v1/internal/analitico/tarefas", {
+  const respostaJson = await reqInterna("POST", "/api/v1/internal/analitico/tarefas", {
     tipo: "RENTABILIDADE", formato: "JSON", organizacaoId: orgCircularId,
-  }, "auditor", 202)).json<Tarefa>();
+  }, "auditor", 202);
+  const solicitacaoJson = respostaJson.json<Tarefa>();
+  assert.equal(respostaJson.headers.location, `/api/v1/internal/analitico/tarefas/${solicitacaoJson.id}`);
 
   await aguardarTarefa(`/api/v1/internal/analitico/tarefas/${solicitacaoJson.id}`, { authorization: `Bearer ${tokens.auditor}` });
   const downloadJson = await reqInterna("GET", `/api/v1/internal/analitico/tarefas/${solicitacaoJson.id}/download`, undefined, "auditor");

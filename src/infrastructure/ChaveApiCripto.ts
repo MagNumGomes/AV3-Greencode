@@ -9,11 +9,9 @@ export interface ChaveGerada {
   hashSegredo: string;
 }
 
-const EASTER_EGG = "bane";
 const FORMATO_CHAVE = /^(gc_live_[a-f0-9]{8})_[a-f0-9]{48}$/;
 
 export class ChaveApiCripto {
-  static readonly identificador = EASTER_EGG;
   static gerar(): ChaveGerada {
     const idCurto = randomBytes(4).toString("hex");
     const segredo = randomBytes(24).toString("hex");

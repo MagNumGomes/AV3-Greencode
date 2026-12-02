@@ -1,4 +1,3 @@
-import { Type } from "@sinclair/typebox";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { ServicoAnalitico } from "../../application/analitico/ServicosAnaliticos.js";
 import type { ServicoTarefaAnalitica } from "../../application/ServicoTarefaAnalitica.js";
@@ -44,7 +43,7 @@ export function registrarAnaliticoInterno(
     schema: { ...S.documentar("Tarefas Assíncronas", "Enfileirar geração assíncrona de relatório analítico CSV ou JSON (auditor/administrador)", S.TarefaResposta, 202), body: S.TarefaEntrada },
   }, async (request, reply) => {
     const tarefa = await tarefas.solicitarComoUsuario(request.ator, request.body);
-    return reply.code(202).header("Location", `/api/analitico/tarefas/${tarefa.id}`).send(tarefa);
+    return reply.code(202).header("Location", `${request.routeOptions.url}/${tarefa.id}`).send(tarefa);
   });
 
   app.get<Consulta<typeof S.TarefaFiltro>>("/analitico/tarefas", {
@@ -57,7 +56,7 @@ export function registrarAnaliticoInterno(
 
   app.get<ComId>("/analitico/tarefas/:id/download", {
     schema: {
-      ...S.documentar("Tarefas Assíncronas", "Baixar relatório analítico concluído em JSON ou CSV", Type.Union([S.RelatorioAnaliticoResposta, Type.String()])),
+      ...S.documentar("Tarefas Assíncronas", "Baixar relatório analítico concluído em JSON ou CSV", S.DownloadRelatorioResposta),
       params: S.IdParams,
     },
   }, async (request, reply) => responderDownload(reply, await tarefas.baixarComoUsuario(request.ator, request.params.id)));

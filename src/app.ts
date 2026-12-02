@@ -130,13 +130,15 @@ export function criarApp(
   app.register(async rotas => {
     rotas.get("/health", {
       schema: documentar("Sistema", "Verificar aplicação, banco PostgreSQL e fila assíncrona", Type.Object({
-        status: Type.Literal("ok"),
-        banco: Type.Literal("conectado"),
+        status: Type.Literal("ok", { description: "Estado geral da aplicação." }),
+        banco: Type.Literal("conectado", { description: "Estado da conexão com o PostgreSQL." }),
         fila: Type.Object({
-          modo: Type.Union([Type.Literal("bullmq-redis"), Type.Literal("memoria")]),
-          status: Type.Union([Type.Literal("conectado"), Type.Literal("ativo")]),
+          modo: Type.Union([Type.Literal("bullmq-redis"), Type.Literal("memoria")], { description: "Motor de fila ativo." }),
+          status: Type.Union([Type.Literal("conectado"), Type.Literal("ativo")], { description: "Estado operacional da fila." }),
         }),
-        versaoApi: Type.String(),
+        versaoApi: Type.String({ description: "Versão semântica ativa da API pública." }),
+      }, {
+        examples: [{ status: "ok", banco: "conectado", fila: { modo: "memoria", status: "ativo" }, versaoApi: VERSAO_API_PUBLICA }],
       }), 200, true),
     }, async () => {
       try { await prisma.$queryRaw`SELECT 1`; }

@@ -16,7 +16,7 @@ export function registrarOrganizacoes(app: FastifyInstance, servico: ServicoOrga
     schema: { ...S.documentar("Organizações", "Cadastrar organização com contrato opcional", S.OrganizacaoResposta, 201), body: S.OrganizacaoEntrada },
   }, async (request, reply) => {
     const organizacao = await servico.criar(request.ator, request.body);
-    return reply.code(201).header("Location", `/api/organizacoes/${organizacao.id}`).send(organizacao);
+    return reply.code(201).header("Location", `${request.routeOptions.url}/${organizacao.id}`).send(organizacao);
   });
 
   app.patch<ComId & Corpo<typeof S.OrganizacaoAlteracao>>("/organizacoes/:id", {

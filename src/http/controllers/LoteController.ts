@@ -16,7 +16,7 @@ export function registrarLotes(app: FastifyInstance, servico: ServicoLote) {
     schema: { ...S.documentar("Lotes", "Receber lote e equipamentos atomicamente", S.LoteResposta, 201), body: S.LoteEntrada },
   }, async (request, reply) => {
     const lote = await servico.criar(request.ator, request.body);
-    return reply.code(201).header("Location", `/api/lotes/${lote.id}`).send(lote);
+    return reply.code(201).header("Location", `${request.routeOptions.url}/${lote.id}`).send(lote);
   });
 
   app.post<ComId & Corpo<typeof S.AdicionarEquipamentos>>("/lotes/:id/equipamentos", {

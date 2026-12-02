@@ -1,4 +1,3 @@
-import { Type } from "@sinclair/typebox";
 import type { FastifyInstance } from "fastify";
 import type { ServicoAnalitico } from "../../application/analitico/ServicosAnaliticos.js";
 import type { ServicoEquipamento } from "../../application/ServicoEquipamento.js";
@@ -93,7 +92,7 @@ export function registrarApiPublica(
 
   app.get<ComId>("/relatorios/tarefas/:id/download", {
     schema: {
-      ...S.documentar("API Pública — Tarefas Assíncronas", "Fazer download do relatório analítico concluído (CSV ou JSON)", Type.Union([S.RelatorioAnaliticoResposta, Type.String()]), 200, "apiKey"),
+      ...S.documentar("API Pública — Tarefas Assíncronas", "Fazer download do relatório analítico concluído (CSV ou JSON)", S.DownloadRelatorioResposta, 200, "apiKey"),
       params: S.IdParams,
     },
   }, async (request, reply) => responderDownload(reply, await servicos.tarefas.baixarComoParceiro(request.parceiro, request.params.id)));
